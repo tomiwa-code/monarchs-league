@@ -44,12 +44,14 @@ function buildRandomPool(customNames: string[], count: number): string[] {
   return list;
 }
 
+const digitsOnly = (value: string): string => value.replace(/\D/g, '').slice(0, 2);
+
 export function CreatePage({ onBack, onCreated }: CreatePageProps) {
   const { createLeague, notify } = useApp();
   const [name, setName] = useState('Premier League');
-  const [teamCount, setTeamCount] = useState(20);
-  const [winners, setWinners] = useState(1);
-  const [relegation, setRelegation] = useState(3);
+  const [teamCountInput, setTeamCountInput] = useState('20');
+  const [winnersInput, setWinnersInput] = useState('1');
+  const [relegationInput, setRelegationInput] = useState('3');
   const [mode, setMode] = useState<'custom' | 'random'>('custom');
   const [namesText, setNamesText] = useState(PREMIER_LEAGUE_TEAMS);
   const [shuffled, setShuffled] = useState<string[]>([]);
@@ -57,9 +59,14 @@ export function CreatePage({ onBack, onCreated }: CreatePageProps) {
 
   const customNames = useMemo(() => parseTeamNames(namesText), [namesText]);
 
-  const randomPool = useMemo(() => buildRandomPool(customNames, teamCount), [customNames, teamCount]);
+  const parsedTeamCount = teamCountInput === '' ? Number.NaN : Number(teamCountInput);
+  const previewCount = Number.isFinite(parsedTeamCount)
+    ? Math.min(MAX_TEAMS, Math.max(MIN_TEAMS, parsedTeamCount))
+    : MIN_TEAMS;
 
-  const randomPreview = shuffled.length === teamCount ? shuffled : randomPool;
+  const randomPool = useMemo(() => buildRandomPool(customNames, previewCount), [customNames, previewCount]);
+
+  const randomPreview = shuffled.length === previewCount ? shuffled : randomPool;
 
   const reshuffle = () => setShuffled(shuffle(randomPool));
 
@@ -80,8 +87,28 @@ export function CreatePage({ onBack, onCreated }: CreatePageProps) {
       setError('Give the league a name');
       return;
     }
+    if (teamCountInput === '' || !Number.isFinite(parsedTeamCount)) {
+      setError(`Enter an even number of teams between ${MIN_TEAMS} and ${MAX_TEAMS}`);
+      return;
+    }
+    const teamCount = parsedTeamCount;
+    if (teamCount < MIN_TEAMS || teamCount > MAX_TEAMS) {
+      setError(`Number of teams must be between ${MIN_TEAMS} and ${MAX_TEAMS}`);
+      return;
+    }
     if (teamCount % 2 !== 0) {
       setError('Number of teams must be even so everyone plays each week');
+      return;
+    }
+
+    const winners = winnersInput === '' ? 0 : Number(winnersInput);
+    const relegation = relegationInput === '' ? 0 : Number(relegationInput);
+    if (!Number.isFinite(winners) || winners < 0 || winners > 10) {
+      setError('Winners must be between 0 and 10');
+      return;
+    }
+    if (!Number.isFinite(relegation) || relegation < 0 || relegation > 10) {
+      setError('Relegation must be between 0 and 10');
       return;
     }
     if (winners + relegation > teamCount) {
@@ -97,7 +124,7 @@ export function CreatePage({ onBack, onCreated }: CreatePageProps) {
         return;
       }
     } else {
-      teams = [...randomPreview];
+      teams = [...(shuffled.length === teamCount ? shuffled : buildRandomPool(customNames, teamCount))];
     }
     if (new Set(teams).size !== teams.length) {
       setError('Team names must be unique');
@@ -126,7 +153,7 @@ export function CreatePage({ onBack, onCreated }: CreatePageProps) {
         <PlusCircle size={22} /> Create League
       </h2>
 
-      <form className="form-card" onSubmit={submit}>
+      <form className="form-card" onSubmit={submit} noValidate>
         <div className="form-group">
           <label htmlFor="league-name">League name</label>
           <input
@@ -141,15 +168,28 @@ export function CreatePage({ onBack, onCreated }: CreatePageProps) {
           <label htmlFor="team-count">Number of teams (even)</label>
           <input
             id="team-count"
-            type="number"
-            min={MIN_TEAMS}
-            max={MAX_TEAMS}
-            step={2}
-            value={teamCount}
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            enterKeyHint="next"
+            autoComplete="off"
+            placeholder={`${MIN_TEAMS}–${MAX_TEAMS}`}
+            value={teamCountInput}
             onChange={(event) => {
-              const value = Math.min(MAX_TEAMS, Math.max(MIN_TEAMS, Number(event.target.value) || MIN_TEAMS));
-              setTeamCount(value);
-              setShuffled(mode === 'random' ? shuffle(buildRandomPool(customNames, value)) : []);
+              const raw = digitsOnly(event.target.value);
+              setTeamCountInput(raw);
+              setError('');
+              if (mode === 'random' && raw !== '') {
+                const n = Math.min(MAX_TEAMS, Math.max(MIN_TEAMS, Number(raw)));
+                setShuffled(shuffle(buildRandomPool(customNames, n)));
+              } else {
+                setShuffled([]);
+              }
+            }}
+            onBlur={() => {
+              if (teamCountInput !== '') {
+                setTeamCountInput(String(Number(teamCountInput)));
+              }
             }}
           />
           <p className="info-text">Must be even so every team has an opponent each week.</p>
@@ -162,11 +202,20 @@ export function CreatePage({ onBack, onCreated }: CreatePageProps) {
             </label>
             <input
               id="winners"
-              type="number"
-              min={0}
-              max={10}
-              value={winners}
-              onChange={(event) => setWinners(Math.max(0, Math.min(10, Number(event.target.value) || 0)))}
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              enterKeyHint="next"
+              autoComplete="off"
+              placeholder="0–10"
+              value={winnersInput}
+              onChange={(event) => {
+                setWinnersInput(digitsOnly(event.target.value));
+                setError('');
+              }}
+              onBlur={() => {
+                setWinnersInput(winnersInput === '' ? '0' : String(Number(winnersInput)));
+              }}
             />
             <p className="info-text">Top teams highlighted in green.</p>
           </div>
@@ -176,11 +225,20 @@ export function CreatePage({ onBack, onCreated }: CreatePageProps) {
             </label>
             <input
               id="relegation"
-              type="number"
-              min={0}
-              max={10}
-              value={relegation}
-              onChange={(event) => setRelegation(Math.max(0, Math.min(10, Number(event.target.value) || 0)))}
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              enterKeyHint="done"
+              autoComplete="off"
+              placeholder="0–10"
+              value={relegationInput}
+              onChange={(event) => {
+                setRelegationInput(digitsOnly(event.target.value));
+                setError('');
+              }}
+              onBlur={() => {
+                setRelegationInput(relegationInput === '' ? '0' : String(Number(relegationInput)));
+              }}
             />
             <p className="info-text">Bottom teams highlighted in red.</p>
           </div>

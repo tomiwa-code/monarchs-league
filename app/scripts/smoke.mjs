@@ -161,6 +161,28 @@ await admin.go('#/create');
 check('admin can open the create form', !!admin.document.querySelector('.form-card'));
 const nameInput = admin.document.getElementById('league-name');
 const countInput = admin.document.getElementById('team-count');
+const winnersInput = admin.document.getElementById('winners');
+const relegationInput = admin.document.getElementById('relegation');
+
+// Simulate backspacing "20" -> "2" -> "" and typing "1" -> "10" without clamping mid-entry.
+setValue(countInput, '2');
+await settle(admin.window, 50);
+check('team count allows intermediate single digit without snapping to 4', countInput.value === '2');
+setValue(countInput, '');
+await settle(admin.window, 50);
+check('team count can be cleared completely', countInput.value === '');
+setValue(countInput, '1');
+await settle(admin.window, 50);
+setValue(countInput, countInput.value + '0');
+await settle(admin.window, 50);
+check('team count accepts two-digit numbers typed keystroke by keystroke', countInput.value === '10');
+setValue(winnersInput, '');
+setValue(relegationInput, '');
+await settle(admin.window, 50);
+check('winners and relegation inputs can be cleared while editing', winnersInput.value === '' && relegationInput.value === '');
+setValue(winnersInput, '1');
+setValue(relegationInput, '2');
+
 const setTextareaValue = (textarea, value) => {
   const setter = Object.getOwnPropertyDescriptor(admin.window.HTMLTextAreaElement.prototype, 'value').set;
   setter.call(textarea, value);
