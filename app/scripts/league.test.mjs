@@ -108,6 +108,52 @@ test('unplayed fixtures never count towards the table', () => {
   assert.equal(standings(league).every((t) => t.played === 0 && t.points === 0), true);
 });
 
+test('custom team order is preserved on creation and when teams are tied', () => {
+  const customTeams = ['Zlatan', 'Tomiwa', 'Messi', 'Kunle', 'Dre', 'Ayo'];
+  const league = buildLeague({
+    name: 'Custom Order League',
+    teams: customTeams,
+    winnersCount: 1,
+    relegationCount: 2,
+    distribution: 'custom',
+  });
+
+  assert.deepEqual(league.teams, customTeams);
+  assert.deepEqual(
+    standings(league).map((t) => t.name),
+    customTeams,
+    'newly created league keeps the exact custom team order instead of reordering by name',
+  );
+
+  // Even if league.table was persisted in a different order, standings() aligns ties to league.teams.
+  league.table = [...league.table].reverse();
+  assert.deepEqual(
+    standings(league).map((t) => t.name),
+    customTeams,
+  );
+
+  // Once a match is played, points/GD/GF lead, while remaining tied teams keep their custom order.
+  const match = league.fixtures.find((f) => f.home === 'Ayo' || f.away === 'Ayo');
+  assert.ok(match);
+  if (match.home === 'Ayo') {
+    match.homeScore = 2;
+    match.awayScore = 0;
+  } else {
+    match.homeScore = 0;
+    match.awayScore = 2;
+  }
+  const opponent = match.home === 'Ayo' ? match.away : match.home;
+  league.table = recalculateTable(league);
+
+  const ranked = standings(league).map((t) => t.name);
+  assert.equal(ranked[0], 'Ayo');
+  assert.equal(ranked[ranked.length - 1], opponent);
+  assert.deepEqual(
+    ranked.slice(1, -1),
+    customTeams.filter((name) => name !== 'Ayo' && name !== opponent),
+  );
+});
+
 test('normalizeLeague repairs legacy data', () => {
   const legacy = normalizeLeague({
     name: 'Legacy',

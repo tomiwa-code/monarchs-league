@@ -71,7 +71,7 @@ manifest/service worker are emitted.
 | --- | --- |
 | Hash-less `showSection()` toggling | Deep-linkable routes (`#/league/123`) with the same screens |
 | `createLeague`, `generateFixtures` | `buildLeague` / `generateFixtures` (circle method, home & away) |
-| `recalculateTable` | `recalculateTable` + `sortTable` (pts → GD → GF → name) |
+| `recalculateTable` | `recalculateTable` + `sortTable` (pts → GD → GF, preserving team order on ties) |
 | Global `window.*` handlers | Context store, one writer per mutation |
 | `innerHTML` templating | Typed React components with escaped values by default |
 | Font Awesome + Chart.js CDNs | `lucide-react` icons + dependency-free CSS bar chart |

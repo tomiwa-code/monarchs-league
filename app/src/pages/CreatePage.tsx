@@ -29,6 +29,21 @@ interface CreatePageProps {
   onCreated: (id: number) => void;
 }
 
+function buildRandomPool(customNames: string[], count: number): string[] {
+  const base = customNames.length > 0 ? customNames : PREMIER_LEAGUE_TEAMS.split('\n');
+  const list = base.slice(0, count);
+  const used = new Set(list);
+  let nextNum = list.length + 1;
+  while (list.length < count) {
+    while (used.has(`Team ${nextNum}`)) nextNum += 1;
+    const candidate = `Team ${nextNum}`;
+    list.push(candidate);
+    used.add(candidate);
+    nextNum += 1;
+  }
+  return list;
+}
+
 export function CreatePage({ onBack, onCreated }: CreatePageProps) {
   const { createLeague, notify } = useApp();
   const [name, setName] = useState('Premier League');
@@ -42,12 +57,7 @@ export function CreatePage({ onBack, onCreated }: CreatePageProps) {
 
   const customNames = useMemo(() => parseTeamNames(namesText), [namesText]);
 
-  const randomPool = useMemo(() => {
-    const base = customNames.length > 0 ? customNames : PREMIER_LEAGUE_TEAMS.split('\n');
-    const list = [...base];
-    while (list.length < teamCount) list.push(`Team ${list.length + 1}`);
-    return list.slice(0, teamCount);
-  }, [customNames, teamCount]);
+  const randomPool = useMemo(() => buildRandomPool(customNames, teamCount), [customNames, teamCount]);
 
   const randomPreview = shuffled.length === teamCount ? shuffled : randomPool;
 
@@ -55,7 +65,12 @@ export function CreatePage({ onBack, onCreated }: CreatePageProps) {
 
   const pickMode = (next: 'custom' | 'random') => {
     setMode(next);
-    if (next === 'random') setShuffled(shuffle(randomPool));
+    setError('');
+    if (next === 'random') {
+      setShuffled(shuffle(randomPool));
+    } else {
+      setShuffled([]);
+    }
   };
 
   const submit = (event: React.FormEvent) => {
@@ -81,12 +96,12 @@ export function CreatePage({ onBack, onCreated }: CreatePageProps) {
         setError(`You listed ${teams.length} team${teams.length === 1 ? '' : 's'} but selected ${teamCount}`);
         return;
       }
-      if (new Set(teams).size !== teams.length) {
-        setError('Team names must be unique');
-        return;
-      }
     } else {
       teams = [...randomPreview];
+    }
+    if (new Set(teams).size !== teams.length) {
+      setError('Team names must be unique');
+      return;
     }
 
     setError('');
@@ -134,7 +149,7 @@ export function CreatePage({ onBack, onCreated }: CreatePageProps) {
             onChange={(event) => {
               const value = Math.min(MAX_TEAMS, Math.max(MIN_TEAMS, Number(event.target.value) || MIN_TEAMS));
               setTeamCount(value);
-              setShuffled([]);
+              setShuffled(mode === 'random' ? shuffle(buildRandomPool(customNames, value)) : []);
             }}
           />
           <p className="info-text">Must be even so every team has an opponent each week.</p>

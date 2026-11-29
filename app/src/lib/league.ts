@@ -202,19 +202,24 @@ export function recalculateTable(league: Pick<League, 'teams' | 'fixtures'>): Te
   return table;
 }
 
-/** Points → goal difference → goals scored → name. */
+/** Points → goal difference → goals scored; ties preserve the league's team order. */
 export function sortTable(table: TeamRow[]): TeamRow[] {
   return [...table].sort(
     (a, b) =>
       b.points - a.points ||
       b.gd - a.gd ||
-      b.gf - a.gf ||
-      a.name.localeCompare(b.name),
+      b.gf - a.gf,
   );
 }
 
 export function standings(league: League): TeamRow[] {
-  return sortTable(league.table?.length ? league.table : recalculateTable(league));
+  const base = league.table?.length ? league.table : recalculateTable(league);
+  if (!league.teams?.length) return sortTable(base);
+  const order = new Map(league.teams.map((name, index) => [name, index]));
+  const aligned = [...base].sort(
+    (a, b) => (order.get(a.name) ?? Number.MAX_SAFE_INTEGER) - (order.get(b.name) ?? Number.MAX_SAFE_INTEGER),
+  );
+  return sortTable(aligned);
 }
 
 /* ── Normalisation ──────────────────────────────────────────────────────── */

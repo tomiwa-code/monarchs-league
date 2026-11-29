@@ -160,11 +160,33 @@ check('standings are persisted too', stored[0].table.some((t) => t.points === 3)
 await admin.go('#/create');
 check('admin can open the create form', !!admin.document.querySelector('.form-card'));
 const nameInput = admin.document.getElementById('league-name');
+const countInput = admin.document.getElementById('team-count');
+const setTextareaValue = (textarea, value) => {
+  const setter = Object.getOwnPropertyDescriptor(admin.window.HTMLTextAreaElement.prototype, 'value').set;
+  setter.call(textarea, value);
+  textarea.dispatchEvent(new admin.window.Event('input', { bubbles: true }));
+};
+const customOrder = ['Zlatan', 'Tomiwa', 'Messi', 'Kunle', 'Dre', 'Ayo'];
 setValue(nameInput, 'Fresh Season');
+setValue(countInput, String(customOrder.length));
+setTextareaValue(admin.document.getElementById('team-names'), customOrder.join('\n'));
+
+// Toggle Randomize then back to Custom to verify Custom never inherits shuffled order.
+const distOptions = [...admin.document.querySelectorAll('.distribution-option')];
+await admin.click(distOptions.find((el) => el.textContent.includes('Randomize')));
+await admin.click(distOptions.find((el) => el.textContent.includes('Custom')));
+
 const form = admin.document.querySelector('form.form-card');
 form.dispatchEvent(new admin.window.Event('submit', { bubbles: true, cancelable: true }));
 await settle(admin.window, 250);
 check('creating a league opens its detail page', admin.text().includes('Fresh Season'));
+const createdTableTeams = [...admin.document.querySelectorAll('table.standings tbody tr .team-name')].map((el) =>
+  el.textContent.replace(/^[–▲▼]\s*/, '').trim(),
+);
+check(
+  'custom team order is preserved on the created league table',
+  JSON.stringify(createdTableTeams) === JSON.stringify(customOrder),
+);
 
 /* ── Scenario 3: shared links, backup and cross-tab behaviour ───────────── */
 await admin.go('#/leagues');
