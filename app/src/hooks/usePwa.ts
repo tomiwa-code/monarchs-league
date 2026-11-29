@@ -62,10 +62,50 @@ export function usePwa(): PwaApi {
   }, []);
 
   useEffect(() => {
+    let cleanupUpdateListeners: (() => void) | undefined;
+    let reloading = false;
+
+    const onControllerChange = () => {
+      if (reloading) return;
+      reloading = true;
+      window.location.reload();
+    };
+    const hadController = 'serviceWorker' in navigator && !!navigator.serviceWorker.controller;
+    if (hadController) {
+      navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+    }
+
     updateRef.current = registerSW({
       immediate: true,
       onNeedRefresh: () => setUpdateReady(true),
+      onRegisteredSW: (_swUrl, registration) => {
+        if (!registration) return;
+        const checkForUpdate = () => {
+          if (navigator.onLine) {
+            void registration.update().catch(() => {});
+          }
+        };
+        checkForUpdate();
+        const onVisibility = () => {
+          if (document.visibilityState === 'visible') checkForUpdate();
+        };
+        document.addEventListener('visibilitychange', onVisibility);
+        window.addEventListener('focus', checkForUpdate);
+        window.addEventListener('online', checkForUpdate);
+        cleanupUpdateListeners = () => {
+          document.removeEventListener('visibilitychange', onVisibility);
+          window.removeEventListener('focus', checkForUpdate);
+          window.removeEventListener('online', checkForUpdate);
+        };
+      },
     });
+
+    return () => {
+      cleanupUpdateListeners?.();
+      if (hadController) {
+        navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+      }
+    };
   }, []);
 
   const install = useCallback(async () => {

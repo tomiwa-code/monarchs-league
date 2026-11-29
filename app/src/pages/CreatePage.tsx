@@ -171,6 +171,7 @@ export function CreatePage({ onBack, onCreated }: CreatePageProps) {
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"
+            maxLength={2}
             enterKeyHint="next"
             autoComplete="off"
             placeholder={`${MIN_TEAMS}–${MAX_TEAMS}`}
@@ -205,6 +206,7 @@ export function CreatePage({ onBack, onCreated }: CreatePageProps) {
               type="text"
               inputMode="numeric"
               pattern="[0-9]*"
+              maxLength={2}
               enterKeyHint="next"
               autoComplete="off"
               placeholder="0–10"
@@ -228,6 +230,7 @@ export function CreatePage({ onBack, onCreated }: CreatePageProps) {
               type="text"
               inputMode="numeric"
               pattern="[0-9]*"
+              maxLength={2}
               enterKeyHint="done"
               autoComplete="off"
               placeholder="0–10"
